@@ -27,10 +27,6 @@ const PRE_BASH_HOOKS = [
     run: rawInput => runBlockNoVerify(rawInput),
   },
   {
-    id: 'pre:bash:auto-tmux-dev',
-    run: rawInput => runAutoTmuxDev(rawInput),
-  },
-  {
     id: 'pre:bash:tmux-reminder',
     profiles: 'strict',
     run: rawInput => runTmuxReminder(rawInput),
@@ -49,6 +45,12 @@ const PRE_BASH_HOOKS = [
     id: 'pre:bash:gateguard-fact-force',
     profiles: 'standard,strict',
     run: rawInput => runGateGuard(rawInput),
+  },
+  // Last, so every gate above judges the command Claude wrote: GateGuard does
+  // not look inside the quoted argument of the tmux wrapper this hook builds.
+  {
+    id: 'pre:bash:auto-tmux-dev',
+    run: rawInput => runAutoTmuxDev(rawInput),
   },
 ];
 

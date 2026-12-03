@@ -216,6 +216,32 @@ function runTests() {
     }
   })) passed++; else failed++;
 
+  if (test('pre dispatcher gates the command Claude wrote before auto-tmux-dev wraps it', () => {
+    // A destructive command chained after a dev server must still be denied:
+    // once auto-tmux-dev wraps it, it sits inside a quoted tmux argument.
+    if (process.platform === 'win32') return; // the tmux rewrite is Unix-only
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ecc-bash-dispatcher-gate-'));
+    try {
+      const stub = path.join(tmp, 'tmux');
+      fs.writeFileSync(stub, '#!/bin/sh\nexit 0\n');
+      fs.chmodSync(stub, 0o755);
+      const input = { tool_name: 'Bash', tool_input: { command: 'npm run dev && rm -rf ./build' } };
+      const result = runScript(preDispatcher, input, {
+        ECC_HOOK_PROFILE: 'standard',
+        ECC_DISABLED_HOOKS: '',
+        GATEGUARD_STATE_DIR: tmp,
+        GATEGUARD_BASH_ROUTINE_DISABLED: '1',
+        PATH: `${tmp}${path.delimiter}${process.env.PATH}`,
+      });
+      assert.strictEqual(result.status, 0, result.stderr);
+      const output = parseHookOutput(result.stdout).hookSpecificOutput;
+      assert.strictEqual(output.permissionDecision, 'deny', `Expected GateGuard deny, got: ${result.stdout}`);
+      assert.strictEqual(output.updatedInput, undefined, 'A denied command must not also be rewritten');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  })) passed++; else failed++;
+
   if (test('pre dispatcher respects hook profiles inside the consolidated path', () => {
     const input = { tool_input: { command: 'git push origin main' } };
     const result = runScript(preDispatcher, input, { ECC_HOOK_PROFILE: 'minimal' });
